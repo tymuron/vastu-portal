@@ -667,11 +667,19 @@ async function handleGetcourseOrder(req, res) {
 
     const dupKeys = [...new Set([...duplicateKeysOf(querySp), ...duplicateKeysOf(bodySp)])];
     const duplicateCritical = dupKeys.filter((k) => GETCOURSE_CRITICAL_KEYS.has(k));
-    if (duplicateCritical.length > 0) {
+    // The same unencoded UTM value could also add a field the process never
+    // sends, so it can't show up as a duplicate: "x&dry=1" or "x&paid_at=…".
+    // A tagged form body carrying one of those is refused the same way
+    // (a dry run still works with &dry=1 in the process URL).
+    const bodyHasUtm = !!bodySp && [...bodySp.keys()].some((k) => k.startsWith('utm_'));
+    const smuggled = bodyHasUtm
+        ? ['dry', 'paid_at', 'payed_at'].filter((k) => bodySp.has(k) && !duplicateCritical.includes(k))
+        : [];
+    if (duplicateCritical.length > 0 || smuggled.length > 0) {
         const firstOrder = String(firstParam('order') || firstParam('number') || '').trim();
         await fulfilment.alert('GetCourse: в заказе повторяются поля — доступ не выдан, проверьте вручную', {
             order: firstOrder,
-            fields: duplicateCritical,
+            fields: [...duplicateCritical, ...smuggled],
         });
         sendJson(res, 400, { error: 'duplicate fields' });
         return;

@@ -377,17 +377,21 @@ test('f. GetCourse form POST: stores UTM on lava_invoices (deduped), skips unsub
     assert.deepEqual(entitlements('gk-noutm@example.com'), ['vastu-2']);
     assert.equal(fake.db.lava_invoices.find((x) => x.contract_id === 'gk-7003'), undefined);
 
-    // 5. Dry run (dry=1): response includes utm, nothing written.
-    const rDry = await postGetcourseForm({
-        tier: 'biz-self',
-        email: 'gk-dry-utm@example.com',
-        order: '7004',
-        cost: '35000',
-        paid: '35000',
-        utm_source: 'telegram',
-        utm_medium: '{object.gc_system_deal_utm_medium}',
-        utm_campaign: 'ofis',
-        dry: '1',
+    // 5. Dry run (&dry=1 in the process URL, as when testing a process): response includes utm, nothing written.
+    const rDry = await fetch(`${app}/api/getcourse/order?dry=1`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+            key: SECRET.gk,
+            tier: 'biz-self',
+            email: 'gk-dry-utm@example.com',
+            order: '7004',
+            cost: '35000',
+            paid: '35000',
+            utm_source: 'telegram',
+            utm_medium: '{object.gc_system_deal_utm_medium}',
+            utm_campaign: 'ofis',
+        }).toString(),
     });
     assert.equal(rDry.status, 200);
     const dryBody = await rDry.json();
@@ -721,4 +725,37 @@ test('k. Item 4: unsubstituted GetCourse UTM variables grant access, store nothi
     const matches = chunk.match(/GetCourse order 8005: UTM variables not substituted: utm_source, utm_campaign/g) || [];
     assert.equal(matches.length, 1, 'warned once with field names only');
     assert.ok(!chunk.includes('{object.gc_system_deal_utm_campaign}'), 'raw placeholder value not logged');
+});
+
+test('l. GetCourse: an unencoded UTM value cannot smuggle dry / paid_at / payed_at into a tagged form body', async () => {
+    const raw = (tail) => fetch(`${app}/api/getcourse/order?key=${SECRET.gk}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        // Written raw, as GetCourse would if it substituted the deal's UTM without encoding it.
+        body: `email=smuggle@example.com&order=8101&positions=x&offers=y&cost=35000&paid=35000&tier=biz-self&utm_source=telegram&utm_medium=bot&utm_campaign=x${tail}`,
+    });
+    for (const [tail, field] of [['&dry=1', 'dry'], ['&paid_at=2031-01-01T00:00:00Z', 'paid_at'], ['&payed_at=2031-01-01', 'payed_at']]) {
+        const outBefore = serverProc.output.length;
+        const r = await raw(tail);
+        assert.equal(r.status, 400, `${field} smuggled through utm_campaign is refused`);
+        assert.deepEqual(await r.json(), { error: 'duplicate fields' });
+        // alert() always logs; its email is throttled per subject (30 min), and test j already sent one.
+        await waitFor(() => /\[ALERT\] GetCourse: в заказе повторяются поля/.test(serverProc.output.slice(outBefore)));
+        const logged = serverProc.output.slice(outBefore);
+        assert.match(logged, new RegExp(`fields: \\[ '${field}' \\]`), `the alert names ${field}`);
+        assert.match(logged, /order: '8101'/);
+        assert.equal(fake.db.purchases.find((p) => p.contract_id === 'gk-8101'), undefined, 'nothing granted');
+        assert.equal(fake.db.lava_invoices.find((x) => x.contract_id === 'gk-8101'), undefined, 'nothing stored');
+    }
+
+    // The same order without the smuggled field is granted as usual.
+    const ok = await raw('');
+    assert.equal(ok.status, 200);
+    assert.equal((await ok.json()).granted, true);
+    assert.equal(fake.db.lava_invoices.find((x) => x.contract_id === 'gk-8101')?.utm_campaign, 'x');
+
+    // Without any utm_* in the body nothing changes: dry=1 in the body is still a dry run.
+    const plainDry = await postGetcourseForm({ tier: 'biz-self', email: 'plain-dry@example.com', order: '8102', cost: '35000', paid: '35000', dry: '1' });
+    assert.equal(plainDry.status, 200);
+    assert.equal((await plainDry.json()).dryRun, true);
 });
