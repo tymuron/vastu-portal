@@ -405,6 +405,20 @@ async function handleLavaWebhook(req, res) {
 
 const ALLOWED_CURRENCIES = new Set(['RUB', 'EUR', 'USD']);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign'];
+
+function readUtm(source) {
+    const out = {};
+    if (!source || typeof source !== 'object') return out;
+    for (const k of UTM_KEYS) {
+        const raw = source[k];
+        if (typeof raw !== 'string') continue;
+        const cleaned = raw.replace(/\p{Cc}/gu, '').trim();
+        if (!cleaned || cleaned.includes('{') || cleaned.includes('}')) continue;
+        out[k] = cleaned.slice(0, 100);
+    }
+    return out;
+}
 
 async function handleCreateInvoice(req, res) {
     if (!LAVA_API_KEY) {
@@ -456,6 +470,12 @@ async function handleCreateInvoice(req, res) {
     const appBase = APP_URL ? APP_URL.replace(/\/$/, '') : 'https://vastu-portal-app.onrender.com';
     const extendParam = extend ? '&extend=1' : '';
     const langParam = lang ? `&lang=${lang}` : '';
+    const utm = readUtm(payload);
+    const utmEntries = Object.entries(utm);
+    const hasUtm = utmEntries.length > 0;
+    const utmParam = hasUtm
+        ? utmEntries.map(([k, v]) => `&${k}=${encodeURIComponent(v)}`).join('')
+        : '';
     try {
         const lavaResp = await fetch(`${LAVA_API_BASE}/api/v3/invoice`, {
             method: 'POST',
@@ -473,8 +493,8 @@ async function handleCreateInvoice(req, res) {
                 // or the same tariff with a hint to try СБП / another card.
                 // ?offer= lets the thanks page say what this tariff includes (chat or not).
                 successful_return_url: `${appBase}/buy/thanks?offer=${offerId}${extendParam}${langParam}`,
-                failure_return_url: `${appBase}/buy/${offerId}?currency=${currency}&failed=1${extendParam}${langParam}`,
-                cancel_return_url: `${appBase}/buy/${offerId}?currency=${currency}${extendParam}${langParam}`
+                failure_return_url: `${appBase}/buy/${offerId}?currency=${currency}&failed=1${extendParam}${langParam}${utmParam}`,
+                cancel_return_url: `${appBase}/buy/${offerId}?currency=${currency}${extendParam}${langParam}${utmParam}`
             })
         });
 
@@ -506,11 +526,20 @@ async function handleCreateInvoice(req, res) {
         if (contractId) {
             try {
                 const supabase = getSupabaseAdmin();
+                const baseRow = { contract_id: contractId, offer_id: offerId, email };
                 const { error: insErr } = await supabase
                     .from('lava_invoices')
-                    .insert({ contract_id: contractId, offer_id: offerId, email });
+                    .insert(hasUtm ? { ...baseRow, ...utm } : baseRow);
                 if (insErr) {
                     console.error('lava_invoices insert error:', insErr.message);
+                    if (hasUtm) {
+                        const { error: retryErr } = await supabase
+                            .from('lava_invoices')
+                            .insert(baseRow);
+                        if (retryErr) {
+                            console.error('lava_invoices fallback insert error:', retryErr.message);
+                        }
+                    }
                 }
             } catch (err) {
                 console.error('lava_invoices insert threw:', err?.message || err);
@@ -533,6 +562,10 @@ async function handleCreateInvoice(req, res) {
 //   /api/getcourse/order?key=<GETCOURSE_WEBHOOK_KEY>&tier=design-base
 //     &email={object.user.email}&order={object.number}
 //     &positions={object.positions}&cost={object.cost_money_value}&paid={object.payed_money}
+// Optional UTM attribution fields (stored on lava_invoices when non-empty):
+//     &utm_source={object.gc_system_deal_utm_source}
+//     &utm_medium={object.gc_system_deal_utm_medium}
+//     &utm_campaign={object.gc_system_deal_utm_campaign}
 // The order number is the contract id (gk-<number>), so a process that fires
 // on «частично оплачен» and again on «завершён» grants and emails once.
 // The process's rule must count only payments that arrived («Есть платеж»
@@ -618,6 +651,7 @@ async function handleGetcourseOrder(req, res) {
     }
 
     const contractId = `gk-${order}`;
+    const utm = readUtm(params);
     // The tier's lava id maps to courses; if unset (e.g. biz tier before offer
     // id is configured), leave it out so fulfilment takes the unmapped -> alert
     // Tymur path. The GetCourse names ride along so an unmapped order says what it was.
@@ -625,8 +659,25 @@ async function handleGetcourseOrder(req, res) {
     const amount = moneyOf(params.cost) ?? paid;
 
     if (params.dry === '1') {
-        sendJson(res, 200, { dryRun: true, contractId, email, tier: tierKey, configured: !!tierOfferId, amount, paid, seen });
+        sendJson(res, 200, { dryRun: true, contractId, email, tier: tierKey, configured: !!tierOfferId, amount, paid, utm, seen });
         return;
+    }
+
+    if (tierOfferId && Object.keys(utm).length > 0) {
+        try {
+            const supabase = getSupabaseAdmin();
+            const { error: utmErr } = await supabase
+                .from('lava_invoices')
+                .upsert(
+                    { contract_id: contractId, offer_id: tierOfferId, email, ...utm },
+                    { onConflict: 'contract_id', ignoreDuplicates: true }
+                );
+            if (utmErr) {
+                console.error('GetCourse lava_invoices UTM insert error:', utmErr.message);
+            }
+        } catch (err) {
+            console.error('GetCourse lava_invoices UTM insert threw:', err?.message || err);
+        }
     }
 
     try {

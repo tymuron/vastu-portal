@@ -154,6 +154,9 @@ function BuyForm({ offerId }: { offerId?: string }) {
     const currencies = lang === 'uk' ? ALLOWED_CURRENCIES.filter((c) => c !== 'RUB') : ALLOWED_CURRENCIES;
     const paymentFailed = searchParams.get('failed') === '1';
     const isExtend = searchParams.get('extend') === '1';
+    const utmSource = (searchParams.get('utm_source') || '').trim();
+    const utmMedium = (searchParams.get('utm_medium') || '').trim();
+    const utmCampaign = (searchParams.get('utm_campaign') || '').trim();
     const initialEmail = (searchParams.get('email') || '').trim();
     const queryCurrency = (searchParams.get('currency') || '').toUpperCase();
     const initialCurrency: Currency = (currencies as readonly string[]).includes(queryCurrency)
@@ -208,6 +211,9 @@ function BuyForm({ offerId }: { offerId?: string }) {
                     method,
                     ...(lang === 'uk' ? { lang } : {}),
                     ...(isExtend ? { extend: true } : {}),
+                    ...(utmSource ? { utm_source: utmSource } : {}),
+                    ...(utmMedium ? { utm_medium: utmMedium } : {}),
+                    ...(utmCampaign ? { utm_campaign: utmCampaign } : {}),
                 })
             });
             const data = await resp.json().catch(() => ({}));

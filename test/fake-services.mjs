@@ -44,7 +44,7 @@ export function createFakeServices({ lavaApiKey = 'lava-test-key', monoStoreId =
     let telegramInviteSeq = 0;
     let telegramWebhook = null;
     // webhook: where the fake "lava checkout" delivers payment.success, as lava would.
-    const control = { resendFailures: 0, lavaPageSize: Infinity, webhook: null };
+    const control = { resendFailures: 0, lavaPageSize: Infinity, webhook: null, missingColumns: null };
 
     const uuid = () => crypto.randomUUID();
     const nowIso = () => new Date().toISOString();
@@ -175,6 +175,20 @@ export function createFakeServices({ lavaApiKey = 'lava-test-key', monoStoreId =
         }
         if (req.method === 'POST') {
             const list = Array.isArray(body) ? body : [body];
+            const missingCols = control.missingColumns?.[table];
+            if (Array.isArray(missingCols) && missingCols.length > 0) {
+                for (const raw of list) {
+                    const hit = missingCols.find((col) => raw && Object.prototype.hasOwnProperty.call(raw, col));
+                    if (hit) {
+                        return send(res, 400, {
+                            code: 'PGRST204',
+                            message: `Could not find the '${hit}' column of '${table}' in the schema cache`,
+                            details: null,
+                            hint: null,
+                        });
+                    }
+                }
+            }
             const ignoreDup = prefer.includes('resolution=ignore-duplicates');
             const inserted = [];
             for (const raw of list) {
