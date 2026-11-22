@@ -406,6 +406,8 @@ async function handleLavaWebhook(req, res) {
 const ALLOWED_CURRENCIES = new Set(['RUB', 'EUR', 'USD']);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign'];
+const ECHO_UTM_RE = /^[A-Za-z0-9._~-]{1,64}$/;
+const LONE_SURROGATE_RE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
 
 function readUtm(source) {
     const out = {};
@@ -413,9 +415,12 @@ function readUtm(source) {
     for (const k of UTM_KEYS) {
         const raw = source[k];
         if (typeof raw !== 'string') continue;
-        const cleaned = raw.replace(/\p{Cc}/gu, '').trim();
+        const cleaned = raw
+            .replace(LONE_SURROGATE_RE, '')
+            .replace(/\p{Cc}/gu, '')
+            .trim();
         if (!cleaned || cleaned.includes('{') || cleaned.includes('}')) continue;
-        out[k] = cleaned.slice(0, 100);
+        out[k] = Array.from(cleaned).slice(0, 100).join('');
     }
     return out;
 }
@@ -473,32 +478,46 @@ async function handleCreateInvoice(req, res) {
     const utm = readUtm(payload);
     const utmEntries = Object.entries(utm);
     const hasUtm = utmEntries.length > 0;
-    const utmParam = hasUtm
-        ? utmEntries.map(([k, v]) => `&${k}=${encodeURIComponent(v)}`).join('')
-        : '';
+    let utmParam = '';
     try {
-        const lavaResp = await fetch(`${LAVA_API_BASE}/api/v3/invoice`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                Accept: 'application/json',
-                'X-Api-Key': LAVA_API_KEY
-            },
-            body: JSON.stringify({
-                email,
-                offerId,
-                currency,
-                ...(method === 'sbp' ? { paymentProvider: 'PAY2ME', paymentMethod: 'SBP' } : {}),
-                // Back to us after paying: a page that says what happens next,
-                // or the same tariff with a hint to try СБП / another card.
-                // ?offer= lets the thanks page say what this tariff includes (chat or not).
-                successful_return_url: `${appBase}/buy/thanks?offer=${offerId}${extendParam}${langParam}`,
-                failure_return_url: `${appBase}/buy/${offerId}?currency=${currency}&failed=1${extendParam}${langParam}${utmParam}`,
-                cancel_return_url: `${appBase}/buy/${offerId}?currency=${currency}${extendParam}${langParam}${utmParam}`
-            })
-        });
+        utmParam = utmEntries
+            .filter(([, v]) => ECHO_UTM_RE.test(v))
+            .map(([k, v]) => `&${k}=${encodeURIComponent(v)}`)
+            .join('');
+    } catch {
+        utmParam = '';
+    }
+    const buildInvoiceBody = (suffix) => JSON.stringify({
+        email,
+        offerId,
+        currency,
+        ...(method === 'sbp' ? { paymentProvider: 'PAY2ME', paymentMethod: 'SBP' } : {}),
+        // Back to us after paying: a page that says what happens next,
+        // or the same tariff with a hint to try СБП / another card.
+        // ?offer= lets the thanks page say what this tariff includes (chat or not).
+        successful_return_url: `${appBase}/buy/thanks?offer=${offerId}${extendParam}${langParam}`,
+        failure_return_url: `${appBase}/buy/${offerId}?currency=${currency}&failed=1${extendParam}${langParam}${suffix}`,
+        cancel_return_url: `${appBase}/buy/${offerId}?currency=${currency}${extendParam}${langParam}${suffix}`
+    });
+    const sendLavaInvoice = (suffix) => fetch(`${LAVA_API_BASE}/api/v3/invoice`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+            'X-Api-Key': LAVA_API_KEY
+        },
+        body: buildInvoiceBody(suffix)
+    });
+    try {
+        let lavaResp = await sendLavaInvoice(utmParam);
+        let text = await lavaResp.text();
 
-        const text = await lavaResp.text();
+        if (utmParam && (lavaResp.status === 400 || lavaResp.status === 422)) {
+            console.warn(`Lava invoice failed (${lavaResp.status}) with tagged return URLs, retrying without UTM:`, text);
+            lavaResp = await sendLavaInvoice('');
+            text = await lavaResp.text();
+        }
+
         let body = null;
         try { body = text ? JSON.parse(text) : null; } catch { body = { raw: text }; }
 
@@ -582,17 +601,32 @@ function moneyOf(v) {
     return Number.isFinite(n) ? n : null;
 }
 
+const GETCOURSE_CRITICAL_KEYS = new Set([
+    'key', 'tier', 'email', 'order', 'number', 'positions',
+    'offers', 'cost', 'paid', 'paid_at', 'payed_at', 'dry',
+]);
+
+function duplicateKeysOf(searchParams) {
+    const dups = [];
+    if (!searchParams) return dups;
+    for (const k of new Set(searchParams.keys())) {
+        if (searchParams.getAll(k).length > 1) dups.push(k);
+    }
+    return dups;
+}
+
 function parseLooseBody(raw, contentType) {
-    if (!raw) return {};
+    if (!raw) return { params: {}, searchParams: null };
     if (String(contentType || '').includes('json') || /^\s*\{/.test(raw)) {
         try {
             const o = JSON.parse(raw);
-            return o && typeof o === 'object' ? o : {};
+            return { params: o && typeof o === 'object' ? o : {}, searchParams: null };
         } catch {
-            return {};
+            return { params: {}, searchParams: null };
         }
     }
-    return Object.fromEntries(new URLSearchParams(raw));
+    const searchParams = new URLSearchParams(raw);
+    return { params: Object.fromEntries(searchParams), searchParams };
 }
 
 async function handleGetcourseOrder(req, res) {
@@ -600,10 +634,16 @@ async function handleGetcourseOrder(req, res) {
         sendJson(res, 500, { error: 'GetCourse webhook not configured' });
         return;
     }
-    const params = Object.fromEntries(new URL(req.url, 'http://x').searchParams);
+    const querySp = new URL(req.url, 'http://x').searchParams;
+    const params = Object.fromEntries(querySp);
+    let bodyParams = null;
+    let bodySp = null;
     if (req.method === 'POST') {
         try {
-            Object.assign(params, parseLooseBody(await readRawBody(req), req.headers['content-type']));
+            const parsed = parseLooseBody(await readRawBody(req), req.headers['content-type']);
+            bodyParams = parsed.params;
+            bodySp = parsed.searchParams;
+            Object.assign(params, bodyParams);
         } catch {
             sendJson(res, 400, { error: 'Bad body' });
             return;
@@ -613,6 +653,37 @@ async function handleGetcourseOrder(req, res) {
         sendJson(res, 401, { error: 'Unauthorized' });
         return;
     }
+
+    const firstParam = (k) => {
+        if (bodySp) {
+            const vals = bodySp.getAll(k);
+            if (vals.length > 0) return vals[0];
+        } else if (bodyParams && Object.prototype.hasOwnProperty.call(bodyParams, k)) {
+            return bodyParams[k];
+        }
+        const qVals = querySp.getAll(k);
+        return qVals.length > 0 ? qVals[0] : undefined;
+    };
+
+    const dupKeys = [...new Set([...duplicateKeysOf(querySp), ...duplicateKeysOf(bodySp)])];
+    const duplicateCritical = dupKeys.filter((k) => GETCOURSE_CRITICAL_KEYS.has(k));
+    if (duplicateCritical.length > 0) {
+        const firstOrder = String(firstParam('order') || firstParam('number') || '').trim();
+        await fulfilment.alert('GetCourse: в заказе повторяются поля — доступ не выдан, проверьте вручную', {
+            order: firstOrder,
+            fields: duplicateCritical,
+        });
+        sendJson(res, 400, { error: 'duplicate fields' });
+        return;
+    }
+
+    for (const k of dupKeys) {
+        if (k.startsWith('utm_')) {
+            const v = firstParam(k);
+            if (v !== undefined) params[k] = v;
+        }
+    }
+
     const { key, ...seen } = params;
 
     // GetCourse may not URL-encode what it substitutes: a "+" in an address
@@ -652,6 +723,11 @@ async function handleGetcourseOrder(req, res) {
 
     const contractId = `gk-${order}`;
     const utm = readUtm(params);
+    const unsubstitutedUtm = Object.keys(params)
+        .filter((k) => k.startsWith('utm_') && typeof params[k] === 'string' && /\{[^}]+\}/.test(params[k]));
+    if (unsubstitutedUtm.length > 0) {
+        console.warn(`GetCourse order ${order}: UTM variables not substituted: ${unsubstitutedUtm.join(', ')}`);
+    }
     // The tier's lava id maps to courses; if unset (e.g. biz tier before offer
     // id is configured), leave it out so fulfilment takes the unmapped -> alert
     // Tymur path. The GetCourse names ride along so an unmapped order says what it was.

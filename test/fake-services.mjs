@@ -44,7 +44,7 @@ export function createFakeServices({ lavaApiKey = 'lava-test-key', monoStoreId =
     let telegramInviteSeq = 0;
     let telegramWebhook = null;
     // webhook: where the fake "lava checkout" delivers payment.success, as lava would.
-    const control = { resendFailures: 0, lavaPageSize: Infinity, webhook: null, missingColumns: null };
+    const control = { resendFailures: 0, lavaPageSize: Infinity, webhook: null, missingColumns: null, lavaRejectInvoice: null, invoiceRequests: [] };
 
     const uuid = () => crypto.randomUUID();
     const nowIso = () => new Date().toISOString();
@@ -317,6 +317,14 @@ export function createFakeServices({ lavaApiKey = 'lava-test-key', monoStoreId =
     function lavaCreateInvoice(req, res, body) {
         if (req.headers['x-api-key'] !== lavaApiKey) return send(res, 401, { error: 'unauthorized' });
         control.lastInvoiceRequest = body;
+        control.invoiceRequests.push(body);
+        if (typeof control.lavaRejectInvoice === 'function') {
+            const rejected = control.lavaRejectInvoice(body);
+            if (rejected) {
+                const status = typeof rejected === 'number' ? rejected : 400;
+                return send(res, status, { error: 'Invalid return URL' });
+            }
+        }
         const product = products.find((p) => p.offers.some((o) => o.id === body.offerId));
         if (!product) return send(res, 404, { error: 'Offer not found' });
         const id = crypto.randomUUID();
