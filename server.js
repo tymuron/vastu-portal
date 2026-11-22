@@ -649,7 +649,10 @@ async function handleGetcourseOrder(req, res) {
             return;
         }
     }
-    if (!secretMatches(params.key, GETCOURSE_WEBHOOK_KEY)) {
+    // The key the process sent: the URL's first (where the processes put it),
+    // else the body's first, so a key smuggled in after it can't replace it.
+    const sentKey = querySp.has('key') ? querySp.get('key') : (bodySp ? bodySp.get('key') : bodyParams?.key);
+    if (!secretMatches(sentKey, GETCOURSE_WEBHOOK_KEY)) {
         sendJson(res, 401, { error: 'Unauthorized' });
         return;
     }
@@ -666,20 +669,31 @@ async function handleGetcourseOrder(req, res) {
     };
 
     const dupKeys = [...new Set([...duplicateKeysOf(querySp), ...duplicateKeysOf(bodySp)])];
-    const duplicateCritical = dupKeys.filter((k) => GETCOURSE_CRITICAL_KEYS.has(k));
-    // The same unencoded UTM value could also add a field the process never
-    // sends, so it can't show up as a duplicate: "x&dry=1" or "x&paid_at=…".
-    // A tagged form body carrying one of those is refused the same way
-    // (a dry run still works with &dry=1 in the process URL).
-    const bodyHasUtm = !!bodySp && [...bodySp.keys()].some((k) => k.startsWith('utm_'));
-    const smuggled = bodyHasUtm
-        ? ['dry', 'paid_at', 'payed_at'].filter((k) => bodySp.has(k) && !duplicateCritical.includes(k))
-        : [];
-    if (duplicateCritical.length > 0 || smuggled.length > 0) {
+    // A buyer's UTM value that GetCourse passes on unencoded ("x&tier=…") can
+    // add fields to the request. Refused, with an alert and no grant:
+    //  - a critical field repeated within the URL or within the body;
+    //  - with tags in the request, a critical field in both the URL and the
+    //    body (the body's would win), and dry / paid_at / payed_at — fields no
+    //    process sends — next to tags in the same part. A dry run still works
+    //    with &dry=1 in the process URL and the tags in the body.
+    const queryKeys = [...querySp.keys()];
+    const bodyKeys = bodySp ? [...bodySp.keys()] : Object.keys(bodyParams || {});
+    const isUtm = (k) => k.startsWith('utm_');
+    const refused = new Set(dupKeys.filter((k) => GETCOURSE_CRITICAL_KEYS.has(k)));
+    if (queryKeys.some(isUtm) || bodyKeys.some(isUtm)) {
+        for (const k of queryKeys) {
+            if (GETCOURSE_CRITICAL_KEYS.has(k) && bodyKeys.includes(k)) refused.add(k);
+        }
+        for (const keys of [queryKeys, bodyKeys]) {
+            if (!keys.some(isUtm)) continue;
+            for (const k of ['dry', 'paid_at', 'payed_at']) if (keys.includes(k)) refused.add(k);
+        }
+    }
+    if (refused.size > 0) {
         const firstOrder = String(firstParam('order') || firstParam('number') || '').trim();
         await fulfilment.alert('GetCourse: в заказе повторяются поля — доступ не выдан, проверьте вручную', {
             order: firstOrder,
-            fields: [...duplicateCritical, ...smuggled],
+            fields: [...refused],
         });
         sendJson(res, 400, { error: 'duplicate fields' });
         return;

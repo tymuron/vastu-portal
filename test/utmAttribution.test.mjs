@@ -759,3 +759,66 @@ test('l. GetCourse: an unencoded UTM value cannot smuggle dry / paid_at / payed_
     assert.equal(plainDry.status, 200);
     assert.equal((await plainDry.json()).dryRun, true);
 });
+
+test('m. GetCourse: tags cannot override a URL field from the body, ride a tagged GET with paid_at / dry, or slip in a second key', async () => {
+    const refusedWith = async (r, field, order) => {
+        assert.equal(r.status, 400);
+        assert.deepEqual(await r.json(), { error: 'duplicate fields' });
+        assert.equal(fake.db.purchases.find((p) => p.contract_id === `gk-${order}`), undefined, 'nothing granted');
+        assert.equal(fake.db.lava_invoices.find((x) => x.contract_id === `gk-${order}`), undefined, 'nothing stored');
+    };
+    const logAfter = async (outBefore, field, order) => {
+        await waitFor(() => /\[ALERT\] GetCourse: в заказе повторяются поля/.test(serverProc.output.slice(outBefore)));
+        const logged = serverProc.output.slice(outBefore);
+        assert.match(logged, new RegExp(`'${field}'`), `the alert names ${field}`);
+        assert.match(logged, new RegExp(`order: '${order}'`));
+        assert.ok(!logged.includes(SECRET.gk), 'no secret in the log');
+    };
+
+    // 1. Split layout: tier in the URL, a second tier smuggled into the tagged body.
+    let out = serverProc.output.length;
+    await refusedWith(await fetch(`${app}/api/getcourse/order?key=${SECRET.gk}&tier=biz-self`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: 'email=split@example.com&order=8201&cost=35000&paid=35000&utm_campaign=x&tier=design-pro',
+    }), 'tier', '8201');
+    await logAfter(out, 'tier', '8201');
+    assert.deepEqual(entitlements('split@example.com'), []);
+
+    // 2. A tagged GET (everything in the URL) carrying paid_at or dry next to the tags.
+    for (const [extra, field, order] of [['&paid_at=2099-01-01', 'paid_at', '8202'], ['&dry=1', 'dry', '8203']]) {
+        out = serverProc.output.length;
+        await refusedWith(await fetch(`${app}/api/getcourse/order?key=${SECRET.gk}&email=get-${field}@example.com&order=${order}&tier=biz-self&cost=35000&paid=35000&utm_campaign=x${extra}`), field, order);
+        await logAfter(out, field, order);
+    }
+
+    // 3. A second key smuggled into the tagged body: the URL's key is checked, then the repeat is refused with an alert.
+    out = serverProc.output.length;
+    await refusedWith(await fetch(`${app}/api/getcourse/order?key=${SECRET.gk}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: 'email=key2@example.com&order=8204&tier=biz-self&cost=35000&paid=35000&utm_campaign=x&key=wrong',
+    }), 'key', '8204');
+    await logAfter(out, 'key', '8204');
+
+    // 4. The live biz layout (key in the URL, everything else plus tags in the body) is granted.
+    const live = await fetch(`${app}/api/getcourse/order?key=${SECRET.gk}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: 'email=live-layout@example.com&order=8205&positions=x&offers=y&cost=35000&paid=35000&tier=biz-self&utm_source=telegram&utm_medium=bot&utm_campaign=ofis',
+    });
+    assert.equal(live.status, 200);
+    assert.equal((await live.json()).granted, true);
+    assert.equal(fake.db.lava_invoices.find((x) => x.contract_id === 'gk-8205')?.utm_campaign, 'ofis');
+
+    // 5. A wrong key in the URL still answers 401 with no alert, even with a valid key smuggled into the body.
+    out = serverProc.output.length;
+    const wrong = await fetch(`${app}/api/getcourse/order?key=wrong`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: `email=wrongkey@example.com&order=8206&tier=biz-self&cost=35000&paid=35000&utm_campaign=x&key=${SECRET.gk}`,
+    });
+    assert.equal(wrong.status, 401);
+    assert.doesNotMatch(serverProc.output.slice(out), /повторяются поля/);
+    assert.equal(fake.db.purchases.find((p) => p.contract_id === 'gk-8206'), undefined);
+});
