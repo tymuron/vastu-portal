@@ -1,5 +1,5 @@
 import { Outlet, Link, useLocation, Navigate, useNavigate } from 'react-router-dom';
-import { LogOut, User as UserIcon, Menu, X, Loader2, BookOpen, Video, Library, Lock, ChevronDown, ChevronRight, Clock, Home, Smartphone, LayoutGrid } from 'lucide-react';
+import { LogOut, User as UserIcon, Menu, X, Loader2, BookOpen, Video, Library, Lock, ChevronDown, ChevronRight, Clock, Home, Smartphone, LayoutGrid, GraduationCap } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { cn } from '../../lib/utils';
 import { loginPathFor } from '../../lib/loginNext';
@@ -32,7 +32,8 @@ export default function StudentLayout() {
     // the picker guard below bounces them away.
     const isCourseAgnostic =
         location.pathname === '/student/courses' ||
-        location.pathname === '/student/install';
+        location.pathname === '/student/install' ||
+        location.pathname === '/student/catalog';
 
     // Auto-select the only course when there's exactly one
     useEffect(() => {
@@ -61,7 +62,7 @@ export default function StudentLayout() {
         );
     }
 
-    if (!coursesError && courses.length === 0) {
+    if (!coursesError && courses.length === 0 && location.pathname !== '/student/catalog') {
         return (
             <div className="min-h-screen bg-vastu-light flex items-center justify-center p-6">
                 <div className="max-w-lg w-full space-y-6">
@@ -74,6 +75,13 @@ export default function StudentLayout() {
                         <p className="text-vastu-text-light leading-relaxed mb-6">
                             У вас пока нет доступа к курсам. После оплаты вы получите письмо с доступом.
                         </p>
+                        <Link
+                            to="/student/catalog"
+                            className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 mb-4 rounded-xl bg-vastu-dark text-vastu-light text-sm font-medium hover:opacity-90 transition-opacity"
+                        >
+                            <GraduationCap size={16} className="shrink-0" />
+                            <span>Курсы Анны Ромео</span>
+                        </Link>
                         <button
                             onClick={() => signOut()}
                             className="inline-flex items-center gap-2 px-4 py-2 text-sm text-vastu-text-light hover:text-vastu-dark transition-colors"
@@ -129,6 +137,12 @@ export default function StudentLayout() {
                         icon={Home}
                         label="Главная"
                         isActive={false}
+                    />
+                    <NavItem
+                        to="/student/catalog"
+                        icon={GraduationCap}
+                        label="Курсы Анны Ромео"
+                        isActive={location.pathname === '/student/catalog'}
                     />
 
                     {/* Course Switcher (only visible when 2+ courses) */}
@@ -308,6 +322,13 @@ export default function StudentLayout() {
                                 icon={Home}
                                 label="Главная"
                                 isActive={false}
+                                onClick={() => setIsMobileMenuOpen(false)}
+                            />
+                            <NavItem
+                                to="/student/catalog"
+                                icon={GraduationCap}
+                                label="Курсы Анны Ромео"
+                                isActive={location.pathname === '/student/catalog'}
                                 onClick={() => setIsMobileMenuOpen(false)}
                             />
 

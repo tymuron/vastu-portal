@@ -9,6 +9,7 @@ import Library from './pages/student/Library';
 import Profile from './pages/student/Profile';
 import CoursePicker from './pages/student/CoursePicker';
 import Modules from './pages/student/Modules';
+import Catalog from './pages/student/Catalog';
 
 import TeacherLayout from './components/layout/TeacherLayout';
 import CourseEditor from './pages/teacher/CourseEditor';
@@ -69,6 +70,7 @@ function App() {
                     {/* Student Routes */}
                     <Route path="/student" element={<CourseProvider><StudentLayout /></CourseProvider>}>
                         <Route index element={<StudentDashboard />} />
+                        <Route path="catalog" element={<Catalog />} />
                         <Route path="courses" element={<CoursePicker />} />
                         <Route path="modules" element={<Modules />} />
                         <Route path="week/:weekId" element={<WeekView />} />
