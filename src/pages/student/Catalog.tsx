@@ -47,7 +47,7 @@ export default function Catalog() {
                     {item.text}
                 </p>
 
-                {item.meta && (
+                {item.meta && !ownedCourse && (
                     <p className="mt-4 text-sm font-medium text-vastu-dark break-words">
                         {item.meta}
                     </p>
