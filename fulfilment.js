@@ -104,6 +104,8 @@ export const GRANT_TIERS = [
     { key: 'design-pro', label: 'Васту-дизайн · Наставничество', lavaId: '34229951-b58e-424a-b1d1-d26823fd0373' },
     { key: 'standard', label: 'Васту для бизнеса · Стандарт', lavaId: 'caa3c132-dca3-438d-b424-eafff3dd3033' },
     { key: 'vip', label: 'Васту для бизнеса · VIP', lavaId: '1daaffb0-e3aa-44a9-98f6-5e1a986a79b3' },
+    // Lava product 0b3e6d12-51fc-4dc1-b355-0be4fe04e338 «Практикум «Новый год по Васту»», 9 900 ₽ (Anna, 28 Nov 12:11).
+    { key: 'son', label: 'Практикум СОН', lavaId: '6b645982-0294-4646-8929-530c8686c0e3' },
     {
         key: 'biz-self',
         label: 'Васту для бизнеса · Самостоятельно',
