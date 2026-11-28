@@ -45,7 +45,7 @@ export const CATALOG_ITEMS: CatalogItem[] = [
         title: 'Практикум СОН',
         text: 'Спальня и сон по Васту: урок Анны, Васту-карта вашей спальни и неделя практики с Анной в чате.',
         meta: '3–12 января · 9 900 ₽',
-        ownedSlugs: [],
+        ownedSlugs: ['son-2027'],
         url: null,
         button: 'Запись скоро откроется',
         comingSoon: true,

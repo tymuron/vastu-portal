@@ -74,6 +74,15 @@ export const COURSE_WELCOME = {
         // deep-link button from support_chat_access instead.
         links: [],
     },
+    // «Практикум СОН», 3–12 января 2027 (Anna, «Тех часть» 28 Nov 11:51–11:53).
+    'son-2027': {
+        name: '«Практикум СОН»',
+        start: '3 января',
+        links: [
+            { label: 'Канал практикума', url: 'https://t.me/+2sTMIR-5K6AyZjdk' },
+            { label: 'Чат практикума', url: 'https://t.me/+rKHPVop28sFiYTFk' },
+        ],
+    },
     'vastu-2-vip': {
         tier: 'VIP',
         exclusive: true,
