@@ -119,7 +119,7 @@ test('GRANT_TIERS and getcourseTier: biz tiers hidden when env unset, explicit o
     const emptyEnv = {};
     assert.deepEqual(
         availableGrantTiers(emptyEnv).map((t) => t.key),
-        ['design-base', 'design-pro', 'standard', 'vip']
+        ['design-base', 'design-pro', 'standard', 'vip', 'son']
     );
     assert.equal(resolveGrantTier('biz-self', emptyEnv), null);
     assert.equal(resolveGrantTier('biz-support', emptyEnv), null);
@@ -130,7 +130,7 @@ test('GRANT_TIERS and getcourseTier: biz tiers hidden when env unset, explicit o
     };
     assert.deepEqual(
         availableGrantTiers(configuredEnv).map((t) => t.key),
-        ['design-base', 'design-pro', 'standard', 'vip', 'biz-self', 'biz-support']
+        ['design-base', 'design-pro', 'standard', 'vip', 'son', 'biz-self', 'biz-support']
     );
     assert.equal(resolveGrantTier('biz-self', configuredEnv)?.lavaId, BIZ_SELF_OFFER);
     assert.equal(resolveGrantTier('Васту для бизнеса · С поддержкой', configuredEnv)?.key, 'biz-support');
@@ -1086,7 +1086,7 @@ test('e2e (unset env): biz tiers hidden from /grant and GetCourse biz-support ->
     try {
         // Hidden from /api/admin/tiers
         const tiers = await (await fetch(`${app}/api/admin/tiers`, { headers: { 'x-cron-secret': CRON_SECRET } })).json();
-        assert.deepEqual(tiers.tiers.map((t) => t.key), ['design-base', 'design-pro', 'standard', 'vip']);
+        assert.deepEqual(tiers.tiers.map((t) => t.key), ['design-base', 'design-pro', 'standard', 'vip', 'son']);
 
         // Refused by /api/admin/grant-access
         const grantResp = await fetch(`${app}/api/admin/grant-access`, {

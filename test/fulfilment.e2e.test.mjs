@@ -478,7 +478,7 @@ test('the watchdog calls in with the secret, and only with it', async () => {
 test('/grant: wrong secret refused; tier grant = purchase grant, with email and a paste-ready link', async () => {
     assert.equal((await admin('POST', '/api/admin/grant-access', { email: 'm@example.com', tier: 'design-base' }, 'bad')).status, 401);
     const tiers = await (await admin('GET', '/api/admin/tiers')).json();
-    assert.deepEqual(tiers.tiers.map((t) => t.key), ['design-base', 'design-pro', 'standard', 'vip']);
+    assert.deepEqual(tiers.tiers.map((t) => t.key), ['design-base', 'design-pro', 'standard', 'vip', 'son']);
 
     const r = await (await admin('POST', '/api/admin/grant-access', { email: 'Manual@Example.com', tier: 'design-pro' })).json();
     assert.equal(r.granted, true);
