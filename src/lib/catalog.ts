@@ -46,9 +46,9 @@ export const CATALOG_ITEMS: CatalogItem[] = [
         text: 'Спальня и сон по Васту: урок Анны, Васту-карта вашей спальни и неделя практики с Анной в чате.',
         meta: '3–12 января · 9 900 ₽',
         ownedSlugs: ['son-2027'],
-        url: null,
-        button: 'Запись скоро откроется',
-        comingSoon: true,
+        url: 'https://kurs.annaromeovastu.com/son/?utm_source=lk&utm_medium=catalog&utm_campaign=kursy_anny',
+        button: 'Подробнее и запись',
+        comingSoon: false,
     },
     {
         id: 'karta',
