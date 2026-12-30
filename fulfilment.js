@@ -67,6 +67,20 @@ export const COURSE_WELCOME = {
         tier: 'Наставничество',
         links: [],
     },
+    // Second stream, 17 April 2027 (Anna, «Тех часть» 30 Dec 2026 15:35: every buyer gets the
+    // cabinet, the channel and the chat right after paying).
+    'vastu-design-2027': {
+        name: '«Васту-дизайн»',
+        start: '17 апреля',
+        links: [
+            { label: 'Канал курса', url: 'https://t.me/+wSoUEJpwYgVlODU8' },
+            { label: 'Чат курса', url: 'https://t.me/+X5ysWBQYJ29lNGM0' },
+        ],
+    },
+    'vastu-design-2027-pro': {
+        tier: 'Наставничество',
+        links: [],
+    },
     'vastu-2': {
         name: '«Васту для бизнеса»',
         // The May stream's channel/chat belong to the finished cohort — new
@@ -106,6 +120,10 @@ export const GRANT_TIERS = [
     { key: 'vip', label: 'Васту для бизнеса · VIP', lavaId: '1daaffb0-e3aa-44a9-98f6-5e1a986a79b3' },
     // Lava product 0b3e6d12-51fc-4dc1-b355-0be4fe04e338 «Практикум «Новый год по Васту»», 9 900 ₽ (Anna, 28 Nov 12:11).
     { key: 'son', label: 'Практикум «Сон. Васту. Дизайн»', lavaId: '6b645982-0294-4646-8929-530c8686c0e3' },
+    // Stream 2027: offer ids, not product ids. Product 34229951 («Наставничество») already maps to the 2026 stream.
+    { key: 'design27-booking', label: 'Васту-дизайн 2027 · Бронь 10 000 ₽', lavaId: '7785b6c1-1905-438b-b833-48d47bbffd7e' },
+    { key: 'design27-base', label: 'Васту-дизайн 2027 · Основной', lavaId: '95dc8c4d-a70b-4a82-abb7-2231666701e7' },
+    { key: 'design27-pro', label: 'Васту-дизайн 2027 · Наставничество', lavaId: 'd6a1aacb-974b-411c-8cee-3d353a44c852' },
     {
         key: 'biz-self',
         label: 'Васту для бизнеса · Самостоятельно',

@@ -34,7 +34,7 @@ export const CATALOG_ITEMS: CatalogItem[] = [
         text: 'Курс-поток с Анной. Набор на новый поток скоро: запишитесь в лист ожидания, и мы первыми пришлём дату.',
         meta: '',
         badge: 'Набор закрыт',
-        ownedSlugs: ['vastu-design-2026', 'vastu-design-2026-pro'],
+        ownedSlugs: ['vastu-design-2026', 'vastu-design-2026-pro', 'vastu-design-2027', 'vastu-design-2027-pro'],
         url: 'https://t.me/annaromeo_vastu_bot?start=waitlist_vd',
         button: 'Записаться в лист ожидания',
         comingSoon: false,
