@@ -196,7 +196,8 @@ export function channelOf(contractId, source) {
 // without it, only the design offer names from {object.positions} decide.
 // Biz tiers are never inferred from offer names — anything else is left
 // unmapped and alerts Tymur, never guessed.
-const GETCOURSE_TIER_KEYS = ['design-base', 'design-pro', 'biz-self', 'biz-support'];
+// Stream 2027 must be named outright too: a bare offer name still means the 2026 stream.
+const GETCOURSE_TIER_KEYS = ['design-base', 'design-pro', 'design27-base', 'design27-pro', 'biz-self', 'biz-support'];
 export function getcourseTier({ tier, positions }) {
     const named = String(tier || '').trim().toLowerCase();
     if (GETCOURSE_TIER_KEYS.includes(named)) return named;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildWelcomeEmail, computeExpiresAt, availableGrantTiers, resolveGrantTier } from '../fulfilment.js';
+import { buildWelcomeEmail, computeExpiresAt, availableGrantTiers, resolveGrantTier, getcourseTier } from '../fulfilment.js';
 
 const start = '2027-04-16T21:00:00.000Z';
 const course = { slug: 'vastu-design-2027', title: 'x', starts_at: start, access_duration_months: 6 };
@@ -29,4 +29,9 @@ test('2027 tiers are on /grant and do not change what the old names mean', () =>
     assert.equal(resolveGrantTier('Васту-дизайн 2027 · Основной')?.key, 'design27-base');
     assert.equal(resolveGrantTier('основной')?.key, 'design-base');
     assert.equal(resolveGrantTier('наставничество')?.key, 'design-pro');
+});
+
+test('GetCourse installments reach stream 2027 only when the process names the tier', () => {
+    assert.equal(getcourseTier({ tier: 'design27-base', positions: 'Основной тариф' }), 'design27-base');
+    assert.equal(getcourseTier({ tier: '', positions: 'Основной тариф' }), 'design-base');
 });
