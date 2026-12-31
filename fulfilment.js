@@ -502,7 +502,7 @@ export const SUPPORT_CHAT_EMAIL_COPY = {
     heading: 'Чат поддержки в Telegram',
     buttonLabel: 'Войти в чат поддержки',
     line: (expiresDate, months = 6) =>
-        `Поддержка в чате — ${months} месяцев с даты покупки${expiresDate ? `, до ${expiresDate}` : ''}.`,
+        `Поддержка в чате - ${months} месяцев с даты покупки${expiresDate ? `, до ${expiresDate}` : ''}.`,
 };
 
 // reason: 'purchase' (just bought) | 'request' (asked for a login link)
@@ -512,7 +512,7 @@ export function buildWelcomeEmail({ email, courses, accessUrl, loginUrl, spareUr
     const c = welcomeContent(courses);
     const loginHost = loginUrl.replace(/^https?:\/\//, '').replace(/\/login$/, '');
     const courseLine = c.name
-        ? `${c.name}${c.tier ? ` — тариф «${c.tier}»` : ''}`
+        ? `${c.name}${c.tier ? ` - тариф «${c.tier}»` : ''}`
         : null;
 
     const subject =
@@ -532,8 +532,8 @@ export function buildWelcomeEmail({ email, courses, accessUrl, loginUrl, spareUr
     // Access block: new accounts set a password first; returning students
     // just log in, with the link as the "forgot password" escape hatch.
     const accessText = returning
-        ? `Курс уже добавлен в ваш личный кабинет. Входите как обычно — почта <strong>${esc(email)}</strong> и ваш пароль.`
-        : `Нажмите кнопку — откроется страница, где вы придумаете пароль. Дальше входите на <strong>${esc(loginHost)}</strong> с почтой <strong>${esc(email)}</strong> и этим паролем.`;
+        ? `Курс уже добавлен в ваш личный кабинет. Входите как обычно - почта <strong>${esc(email)}</strong> и ваш пароль.`
+        : `Нажмите кнопку - откроется страница, где вы придумаете пароль. Дальше входите на <strong>${esc(loginHost)}</strong> с почтой <strong>${esc(email)}</strong> и этим паролем.`;
     const primaryBtn = returning
         ? { href: loginUrl, label: 'Войти в личный кабинет' }
         : { href: accessUrl, label: 'Задать пароль и войти' };
@@ -544,7 +544,7 @@ export function buildWelcomeEmail({ email, courses, accessUrl, loginUrl, spareUr
     const tgBlock = c.links.length
         ? `<tr><td style="padding:16px 24px 0 24px;font-size:16px;line-height:1.75;color:#422326;">
               <p style="margin:0 0 8px 0;font-family:'Cormorant Garamond',Georgia,serif;font-style:italic;font-size:20px;">Наше пространство в Telegram</p>
-              <p style="margin:0;">${reason === 'request' ? 'И на всякий случай ссылки на канал и чат:' : 'Делюсь ссылками — вступайте сразу, все объявления будут там:'}</p>
+              <p style="margin:0;">${reason === 'request' ? 'И на всякий случай ссылки на канал и чат:' : 'Делюсь ссылками - вступайте сразу, все объявления будут там:'}</p>
            </td></tr>
            <tr><td align="center" style="padding:8px 24px 8px 24px;">${c.links.map((l) => btn(l.url, l.label)).join('\n')}</td></tr>`
         : '';
@@ -598,14 +598,14 @@ ${EMAIL_LIGHT_ONLY_HEAD}
               ${btn(primaryBtn.href, primaryBtn.label)}
             </td>
           </tr>
-          ${returning ? `<tr><td align="center" style="padding:0 24px 8px 24px;font-size:14px;color:#7a5a3a;"><a href="${esc(accessUrl)}" style="color:#8a6a3b;">Не помню пароль — задать новый</a></td></tr>` : ''}
+          ${returning ? `<tr><td align="center" style="padding:0 24px 8px 24px;font-size:14px;color:#7a5a3a;"><a href="${esc(accessUrl)}" style="color:#8a6a3b;">Не помню пароль - задать новый</a></td></tr>` : ''}
           ${spareUrl ? `<tr><td align="center" style="padding:0 24px 8px 24px;font-size:14px;color:#7a5a3a;">Страница не открывается? <a href="${esc(spareUrl)}" style="color:#8a6a3b;">Запасная ссылка</a></td></tr>` : ''}
           ${tgBlock}
           ${supportChatBlock}
           <tr>
             <td style="padding:16px 24px;font-size:15px;line-height:1.7;color:#422326;">
-              ${c.start && reason === 'purchase' ? `<p style="margin:0 0 12px 0;"><strong>Старт потока — ${esc(c.start)}.</strong> Очень жду 🙌</p>` : ''}
-              <p style="margin:0;">Если кнопка не открывается или что-то пошло не так — напишите <a href="https://t.me/tymuron" style="color:#8a6a3b;">@tymuron</a> в Telegram, поможем.</p>
+              ${c.start && reason === 'purchase' ? `<p style="margin:0 0 12px 0;"><strong>Старт потока - ${esc(c.start)}.</strong> Очень жду 🙌</p>` : ''}
+              <p style="margin:0;">Если кнопка не открывается или что-то пошло не так - напишите <a href="https://t.me/tymuron" style="color:#8a6a3b;">@tymuron</a> в Telegram, поможем.</p>
             </td>
           </tr>
           <tr><td style="padding:24px 24px 8px 24px;"><hr style="border:none;border-top:1px solid #d9c9a8;margin:24px 0;" /></td></tr>
@@ -628,9 +628,9 @@ ${EMAIL_LIGHT_ONLY_HEAD}
         intro,
         '',
         returning
-            ? `Курс уже добавлен в ваш личный кабинет. Входите как обычно — почта ${email} и ваш пароль: ${loginUrl}`
+            ? `Курс уже добавлен в ваш личный кабинет. Входите как обычно - почта ${email} и ваш пароль: ${loginUrl}`
             : `Задайте пароль и войдите по ссылке: ${accessUrl}`,
-        returning ? `Не помните пароль — задайте новый: ${accessUrl}` : `Дальше входите на ${loginHost} с почтой ${email} и этим паролем.`,
+        returning ? `Не помните пароль - задайте новый: ${accessUrl}` : `Дальше входите на ${loginHost} с почтой ${email} и этим паролем.`,
         ...(spareUrl ? [`Страница не открывается? Запасная ссылка: ${spareUrl}`] : []),
         ...(c.links.length ? ['', 'Telegram:', ...c.links.map((l) => `${l.label}: ${l.url}`)] : []),
         ...(supportChat?.url
@@ -641,9 +641,9 @@ ${EMAIL_LIGHT_ONLY_HEAD}
                 `${SUPPORT_CHAT_EMAIL_COPY.buttonLabel}: ${supportChat.url}`,
             ]
             : []),
-        ...(c.start && reason === 'purchase' ? ['', `Старт потока — ${c.start}.`] : []),
+        ...(c.start && reason === 'purchase' ? ['', `Старт потока - ${c.start}.`] : []),
         '',
-        'Если что-то не открывается — напишите @tymuron в Telegram (https://t.me/tymuron).',
+        'Если что-то не открывается - напишите @tymuron в Telegram (https://t.me/tymuron).',
         '',
         'Anna Romeo',
     ].join('\n');

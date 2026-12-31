@@ -209,7 +209,7 @@ test('«Основной» bought via /buy: account, 6-month access, one welcome
     assert.match(m.html, /<meta name="color-scheme" content="light only" \/>/, 'Gmail dark mode must not repaint it');
     assert.equal(m.subject, 'Добро пожаловать на курс «Васту-дизайн»');
     assert.match(m.html, /Задать пароль и войти/);
-    assert.match(m.html, /Старт потока — 9 ноября/);
+    assert.match(m.html, /Старт потока - 9 ноября/);
     assert.match(m.html, /href="https:\/\/t\.me\/\+hphCpJ038x81MzU0"[^>]*>Канал курса</);
     assert.match(m.html, /href="https:\/\/t\.me\/\+HTc2SwoPYRkwYTBk"[^>]*>Чат курса</);
     assert.match(m.text, /Чат курса: https:\/\/t\.me\/\+HTc2SwoPYRkwYTBk/);

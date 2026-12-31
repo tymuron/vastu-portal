@@ -186,12 +186,12 @@ test('welcome email: self has no chat button and no stream links; support has bu
         },
     });
     assert.match(supportMail.html, new RegExp(`href="https://t\\.me/${BOT_USERNAME}\\?start=${token}"[^>]*>Войти в чат поддержки<`));
-    assert.match(supportMail.html, /Поддержка в чате — 6 месяцев с даты покупки, до 19\.05\.2027\./);
+    assert.match(supportMail.html, /Поддержка в чате - 6 месяцев с даты покупки, до 19\.05\.2027\./);
     assert.doesNotMatch(supportMail.html, /Канал потока|Чат потока/);
     assert.ok(!supportMail.html.includes(TG_STANDARD_CHANNEL_URL));
     assert.ok(!supportMail.html.includes(TG_GENERAL_CHAT_URL));
     assert.match(supportMail.text, new RegExp(`Войти в чат поддержки: https://t\\.me/${BOT_USERNAME}\\?start=${token}`));
-    assert.match(supportMail.text, /Поддержка в чате — 6 месяцев с даты покупки, до 19\.05\.2027\./);
+    assert.match(supportMail.text, /Поддержка в чате - 6 месяцев с даты покупки, до 19\.05\.2027\./);
 
     // VIP unchanged
     const vipMail = buildWelcomeEmail({
@@ -216,7 +216,7 @@ test('welcome email: self has no chat button and no stream links; support has bu
     });
     assert.match(designMail.html, /Канал курса/);
     assert.match(designMail.html, /Чат курса/);
-    assert.match(designMail.html, /Старт потока — 9 ноября/);
+    assert.match(designMail.html, /Старт потока - 9 ноября/);
     assert.doesNotMatch(designMail.html, /Войти в чат поддержки/);
 });
 
@@ -893,7 +893,7 @@ test('e2e (configured): GetCourse biz-support, Lava self vs support, webhook 401
         const supMail = fake.sent.find((m) => m.to === 'gk-sup@example.com');
         assert.match(supMail.html, new RegExp(`https://t\\.me/${BOT_USERNAME}\\?start=${scRow.join_token}`));
         assert.match(supMail.html, /Войти в чат поддержки/);
-        assert.match(supMail.html, new RegExp(`Поддержка в чате — 6 месяцев с даты покупки, до ${formatDateRu(scRow.expires_at).replace(/\./g, '\\.')}`));
+        assert.match(supMail.html, new RegExp(`Поддержка в чате - 6 месяцев с даты покупки, до ${formatDateRu(scRow.expires_at).replace(/\./g, '\\.')}`));
         assert.doesNotMatch(supMail.html, /Канал потока|Чат потока/);
 
         // Lava webhook for biz-self (35 000 ₽): no support_chat_access row, no chat button or stream links
