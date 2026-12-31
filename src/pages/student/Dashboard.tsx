@@ -26,7 +26,9 @@ export default function StudentDashboard() {
     const { weeks, loading } = useWeeks();
     const location = useLocation();
     const navigate = useNavigate();
-    const { activeCourseExpiresAt, expiresInDays } = useCourseContext();
+    const { courses, activeCourseId, activeCourseExpiresAt, expiresInDays } = useCourseContext();
+    // Set for a course that is sold before it starts: «… Старт 17 апреля 2027.»
+    const courseNote = courses.find((c) => c.id === activeCourseId)?.description;
 
     const isExpired = activeCourseExpiresAt
         ? new Date(activeCourseExpiresAt).getTime() <= Date.now()
@@ -80,7 +82,9 @@ export default function StudentDashboard() {
                     </div>
                     <h2 className="font-serif text-2xl text-vastu-dark mb-3">Скоро здесь появятся материалы</h2>
                     <p className="text-vastu-text-light leading-relaxed">
-                        В этом курсе пока нет материалов. Загляните позже — мы готовим для вас уроки.
+                        {courseNote
+                            ? `${courseNote} Уроки появятся здесь к началу курса.`
+                            : 'В этом курсе пока нет материалов. Загляните позже - мы готовим для вас уроки.'}
                     </p>
                 </div>
             </div>

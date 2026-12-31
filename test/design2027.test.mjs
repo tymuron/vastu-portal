@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { buildWelcomeEmail, computeExpiresAt, availableGrantTiers, resolveGrantTier, getcourseTier } from '../fulfilment.js';
 
 const start = '2027-04-16T21:00:00.000Z';
@@ -34,4 +35,18 @@ test('2027 tiers are on /grant and do not change what the old names mean', () =>
 test('GetCourse installments reach stream 2027 only when the process names the tier', () => {
     assert.equal(getcourseTier({ tier: 'design27-base', positions: 'Основной тариф' }), 'design27-base');
     assert.equal(getcourseTier({ tier: '', positions: 'Основной тариф' }), 'design-base');
+});
+
+test('every 2027 tier is in the SQL, and no id of the 2026 stream is mapped to 2027', () => {
+    const sql = readFileSync(new URL('../supabase/vastu-design-2027.sql', import.meta.url), 'utf8');
+    const rows = [...sql.matchAll(/^\s+\('(vastu-design-2027(?:-pro)?)',\s+'([0-9a-f-]{36})',\s+(\d+),\s+(\d+)\)/gm)].map((m) => m.slice(1));
+    assert.equal(rows.length, 10);
+    for (const t of availableGrantTiers({}).filter((t) => t.key.startsWith('design27'))) {
+        const slugs = rows.filter((r) => r[1] === t.lavaId).map((r) => r[0]).sort();
+        assert.deepEqual(slugs, t.key === 'design27-pro' ? ['vastu-design-2027', 'vastu-design-2027-pro'] : ['vastu-design-2027']);
+    }
+    // Offer and product of the 2026 «Наставничество» and «Основной»: a 2027 buyer would land in both streams.
+    for (const old of ['d6a1aacb', '34229951', 'c6380628', 'df420ef4', 'ed760ac8', '13b60773']) {
+        assert.ok(!rows.some((r) => r[1].startsWith(old)), old);
+    }
 });
