@@ -766,6 +766,11 @@ export function makeResendSender({ apiKey, from, base = 'https://api.resend.com'
 
 const MAX_ATTEMPTS = 8;
 
+// How long the payment check may keep failing before Tymur hears about it. lava.top drops a
+// call for a minute or two several times a day and the next run, three minutes later, is fine:
+// 69 letters about that came in three weeks of December and none of them needed anyone.
+const RECONCILE_QUIET_MS = 30 * 60 * 1000;
+
 export function createFulfilment({
     getSupabase,
     sendEmail,
@@ -1140,9 +1145,18 @@ export function createFulfilment({
                         });
                         emailResult = { sent: true, id };
                     } catch (err) {
-                        await updatePurchase(supabase, contractId, { email_attempts: emailAttempts, email_error: String(err?.message || err) });
-                        await alert(`письмо покупателю не ушло (${email})`, { contractId, error: String(err?.message || err) });
-                        emailResult = { sent: false, error: String(err?.message || err) };
+                        const msg = String(err?.message || err);
+                        // 429 = the day's letters are used up (100 on the free plan) or we were too fast.
+                        // Not this letter's fault, so the try doesn't count: eight tries are gone in
+                        // 24 minutes, and the buyer would never get the letter once the quota is back.
+                        const later = /\b429\b/.test(msg);
+                        await updatePurchase(supabase, contractId, {
+                            email_attempts: later ? emailAttempts - 1 : emailAttempts,
+                            email_error: msg,
+                            ...(later ? { attempts: attempts - 1 } : {}),
+                        });
+                        await alert(`письмо покупателю не ушло (${email})`, { contractId, error: msg });
+                        emailResult = { sent: false, error: msg };
                     }
                 }
 
@@ -1158,6 +1172,7 @@ export function createFulfilment({
             } catch (err) {
                 await updatePurchase(supabase, contractId, { status: 'error', attempts, error: String(err?.message || err) });
                 await alert(`оплата не обработана (${email})`, { contractId, source, error: String(err?.message || err) });
+                if (err && typeof err === 'object') err.reported = true; // the payment check below doesn't write a second letter
                 throw err;
             }
         });
@@ -1271,6 +1286,25 @@ export function createFulfilment({
 
     let lastReconcile = null;
     let reconcileRunning = false;
+    let reconcileFailingSince = 0; // first run of the current streak of failed payment checks
+    let reconcileAlerted = false;
+
+    // A payment that couldn't be processed is reported at once, by fulfil() itself. A check that
+    // didn't get through to lava.top or the database is news only when it lasts.
+    async function reportReconcile(errors) {
+        const outage = errors.filter((e) => !e.reported);
+        if (!outage.length) {
+            if (reconcileAlerted) await alert('сверка оплат снова работает', 'Пропущенные оплаты, если они были, уже подобраны.');
+            reconcileFailingSince = 0;
+            reconcileAlerted = false;
+            return;
+        }
+        console.warn('reconcile failed:', outage.map((e) => e.error).join('; '));
+        reconcileFailingSince ||= Date.now();
+        if (reconcileAlerted || Date.now() - reconcileFailingSince < RECONCILE_QUIET_MS) return;
+        reconcileAlerted = true;
+        await alert('сверка оплат с lava.top не работает больше получаса', outage);
+    }
 
     async function reconcile({ dryRun = false } = {}) {
         if (!lavaApiKey) return { skipped: 'LAVA_API_KEY not configured' };
@@ -1320,7 +1354,7 @@ export function createFulfilment({
                         });
                         result.fulfilled.push({ contractId: inv.contractId, email: inv.email, status: r.status, emailSent: !!r.email?.sent });
                     } catch (err) {
-                        result.errors.push({ contractId: inv.contractId, error: String(err?.message || err) });
+                        result.errors.push({ contractId: inv.contractId, error: String(err?.message || err), ...(err?.reported ? { reported: true } : {}) });
                     }
                 }
             }
@@ -1353,7 +1387,7 @@ export function createFulfilment({
                     });
                     result.retried.push({ contractId: p.contract_id, email: p.email, status: r.status, emailSent: !!r.email?.sent });
                 } catch (err) {
-                    result.errors.push({ contractId: p.contract_id, error: String(err?.message || err) });
+                    result.errors.push({ contractId: p.contract_id, error: String(err?.message || err), ...(err?.reported ? { reported: true } : {}) });
                 }
             }
         } catch (err) {
@@ -1364,7 +1398,7 @@ export function createFulfilment({
         result.finishedAt = new Date().toISOString();
         if (!dryRun) {
             lastReconcile = result;
-            if (result.errors.length) await alert('сверка оплат с lava.top завершилась с ошибками', result.errors);
+            await reportReconcile(result.errors);
         }
         return result;
     }
