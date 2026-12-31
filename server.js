@@ -1531,10 +1531,10 @@ async function handleExpiryReminders(req, res) {
         const lower = new Date(Date.now() + 6 * 24 * 60 * 60 * 1000).toISOString();
         const upper = new Date(Date.now() + 8 * 24 * 60 * 60 * 1000).toISOString();
 
-        const { data: rows, error: qErr } = await supabase
+        const { data: found, error: qErr } = await supabase
             .from('user_entitlements')
             .select(
-                'id, user_id, course_id, expires_at, profiles!inner(email, full_name), courses!inner(title)'
+                'id, user_id, course_id, expires_at, profiles!inner(email, full_name), courses!inner(title, starts_at)'
             )
             .gte('expires_at', lower)
             .lte('expires_at', upper)
@@ -1546,7 +1546,10 @@ async function handleExpiryReminders(req, res) {
             return;
         }
 
-        const checked = rows?.length || 0;
+        // A booking opens the cabinet only until the course starts: «ваш доступ скоро закончится»
+        // a week before the first lesson would scare a buyer who has not begun yet.
+        const rows = (found || []).filter((r) => !(Date.parse(r.courses?.starts_at) > Date.now()));
+        const checked = rows.length;
         let sent = 0;
         let failed = 0;
 

@@ -443,7 +443,12 @@ test('HTTP e2e: /api/student/extensions auth, scoping, sorting, empty state, /ap
 
         // Student A: expired vastu-2, expiring-soon vastu-extra (7d), active far-away vastu-design (30d)
         // Student B: expired vastu-2 (must NEVER leak to A), lifetime vastu-extra
+        // Student C: booked the next stream, which starts (and ends the booking) in 7 days
+        const next = { id: crypto.randomUUID(), slug: 'vastu-design-2027', title: 'Васту-дизайн', starts_at: soon7dIso, access_duration_months: 6, is_active: true };
+        fake.seed('courses', [next]);
+        const studentC = fake.createUser('student-c@example.com', { password: 'pwC' });
         fake.seed('user_entitlements', [
+            { user_id: studentC.id, course_id: next.id, source: 'lava.top', expires_at: soon7dIso },
             { user_id: studentA.id, course_id: biz.id, source: 'lava.top', expires_at: pastIso },
             { user_id: studentA.id, course_id: extra.id, source: 'lava.top', expires_at: soon7dIso },
             { user_id: studentA.id, course_id: design.id, source: 'lava.top', expires_at: far30dIso },
@@ -590,6 +595,7 @@ test('HTTP e2e: /api/student/extensions auth, scoping, sorting, empty state, /ap
         assert.ok(remBody.sent >= 1);
         const remMailB = fake.sent.find((m) => m.to === 'student-b@example.com' && m.subject === 'Ваш доступ к курсу скоро закончится');
         assert.ok(remMailB, 'expiry reminder sent to Student B');
+        assert.ok(!fake.sent.some((m) => m.to === 'student-c@example.com'), 'no expiry reminder before the course has started');
         assert.match(remMailB.html, new RegExp(`/buy/${EXTEND_1M_OFFER}\\?email=student-b%40example\\.com&amp;extend=1`));
         assert.match(remMailB.html, new RegExp(`/buy/${EXTEND_12M_OFFER}\\?email=student-b%40example\\.com&amp;extend=1`));
         assert.match(remMailB.html, /1 месяц — 3\u2009500 ₽/);

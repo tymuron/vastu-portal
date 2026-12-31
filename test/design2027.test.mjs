@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { buildWelcomeEmail, computeExpiresAt, availableGrantTiers, resolveGrantTier, getcourseTier } from '../fulfilment.js';
+import { buildWelcomeEmail, welcomeContent, computeExpiresAt, availableGrantTiers, resolveGrantTier, getcourseTier } from '../fulfilment.js';
 
 const start = '2027-04-16T21:00:00.000Z';
 const course = { slug: 'vastu-design-2027', title: 'x', starts_at: start, access_duration_months: 6 };
@@ -30,6 +30,16 @@ test('2027 tiers are on /grant and do not change what the old names mean', () =>
     assert.equal(resolveGrantTier('Васту-дизайн 2027 · Основной')?.key, 'design27-base');
     assert.equal(resolveGrantTier('основной')?.key, 'design-base');
     assert.equal(resolveGrantTier('наставничество')?.key, 'design-pro');
+    assert.equal(resolveGrantTier('Васту-дизайн 2027 основной')?.key, 'design27-base');
+    assert.equal(resolveGrantTier('наставничество, апрель')?.key, 'design27-pro');
+    assert.equal(resolveGrantTier('бронь апрель 2027')?.key, 'design27-booking');
+    assert.equal(resolveGrantTier('васту-дизайн 2027'), null);
+});
+
+test('a student of both streams can tell the two channels apart', () => {
+    const c = welcomeContent([{ slug: 'vastu-design-2026', title: 'x' }, course]);
+    assert.deepEqual(c.links.map((l) => l.label), ['Канал курса', 'Чат курса', 'Канал курса · апрель 2027', 'Чат курса · апрель 2027']);
+    assert.deepEqual(welcomeContent([course]).links.map((l) => l.label), ['Канал курса', 'Чат курса']);
 });
 
 test('GetCourse installments reach stream 2027 only when the process names the tier', () => {

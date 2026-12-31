@@ -73,8 +73,8 @@ export const COURSE_WELCOME = {
         name: '«Васту-дизайн»',
         start: '17 апреля',
         links: [
-            { label: 'Канал курса', url: 'https://t.me/+wSoUEJpwYgVlODU8' },
-            { label: 'Чат курса', url: 'https://t.me/+X5ysWBQYJ29lNGM0' },
+            { label: 'Канал курса', url: 'https://t.me/+wSoUEJpwYgVlODU8', stream: 'апрель 2027' },
+            { label: 'Чат курса', url: 'https://t.me/+X5ysWBQYJ29lNGM0', stream: 'апрель 2027' },
         ],
     },
     'vastu-design-2027-pro': {
@@ -156,6 +156,11 @@ export function resolveGrantTier(input, env = process.env) {
     const tiers = availableGrantTiers(env);
     const exact = tiers.find((t) => t.key === raw || t.label.toLowerCase().replace(/ё/g, 'е') === raw);
     if (exact) return exact;
+    // «Основной 2027» or «наставничество апрель» must never open the 2026 stream.
+    if (/2027|апрел/.test(raw)) {
+        const key = /брон/.test(raw) ? 'design27-booking' : /наставнич/.test(raw) ? 'design27-pro' : /основн/.test(raw) ? 'design27-base' : null;
+        return tiers.find((t) => t.key === key) || null;
+    }
     if (/наставнич|design-pro|васту-дизайн.*(?:про|vip|вип)|тариф\s*про/.test(raw)) {
         return tiers.find((t) => t.key === 'design-pro') || null;
     }
@@ -492,7 +497,10 @@ export function welcomeContent(courses) {
         name: primary ? primary.cfg.name || `«${primary.course.title}»` : null,
         tier,
         start: primary?.cfg.start || null,
-        links,
+        // A student of both streams gets two channels and two chats: name the newer ones.
+        links: links.map((l) => l.stream && links.some((x) => x !== l && x.label === l.label)
+            ? { ...l, label: `${l.label} · ${l.stream}` }
+            : l),
     };
 }
 

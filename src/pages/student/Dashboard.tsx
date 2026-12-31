@@ -27,8 +27,9 @@ export default function StudentDashboard() {
     const location = useLocation();
     const navigate = useNavigate();
     const { courses, activeCourseId, activeCourseExpiresAt, expiresInDays } = useCourseContext();
-    // Set for a course that is sold before it starts: «… Старт 17 апреля 2027.»
-    const courseNote = courses.find((c) => c.id === activeCourseId)?.description;
+    // Only a course sold before it starts names its start here: «… Старт 17 апреля 2027.»
+    const description = courses.find((c) => c.id === activeCourseId)?.description;
+    const courseNote = description?.includes('Старт ') ? description : null;
 
     const isExpired = activeCourseExpiresAt
         ? new Date(activeCourseExpiresAt).getTime() <= Date.now()
